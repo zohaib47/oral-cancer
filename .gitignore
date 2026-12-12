@@ -1,0 +1,25 @@
+# Trained model weights & local dataset (too large for GitHub)
+model/
+oral_dataset/
+
+# Python virtual environments
+venv/
+.venv/
+env/
+
+# Python cache & compiled files
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+
+# Logs & environment secrets
+app.log
+*.log
+.env
+kaggle.json
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/

@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0F5C63">
+<title>OralScan | Oral image screening prototype</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --paper:#F1F5F3; --surface:#FFFFFF; --ink:#12262B; --ink-2:#4A5F64;
+    --teal:#0F5C63; --teal-d:#0A4349; --mist:#DCE6E3; --line:#C9D6D2;
+    --rose:#B83255; --sage:#2F7D5B; --amber:#7A5200; --amber-bg:#FFF3D1;
+    --head:"Bricolage Grotesque",system-ui,sans-serif;
+    --body:"Figtree",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  }
+  *{box-sizing:border-box;margin:0}
+  [hidden]{display:none !important}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    font-family:var(--body); background:var(--paper); color:var(--ink); line-height:1.55; min-height:100vh;
+    padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+  :focus-visible{outline:3px solid #2AA9B5; outline-offset:2px}
+
+  .page{max-width:1080px; margin:0 auto; padding:16px 16px 40px}
+  .top{display:flex; align-items:center; justify-content:space-between; gap:12px; padding:6px 0 22px}
+  .brand{display:flex; align-items:center; gap:10px; font-family:var(--head); font-weight:700; font-size:1.3rem; color:var(--teal-d)}
+  .proto{font-size:.8rem; font-weight:600; color:var(--amber); background:var(--amber-bg); padding:5px 11px; border-radius:99px}
+
+  h1{font-family:var(--head); font-weight:700; font-size:clamp(1.9rem,5.5vw,3rem); line-height:1.08; letter-spacing:-.02em; max-width:15ch}
+  .lead{color:var(--ink-2); max-width:54ch; margin-top:10px}
+
+  .layout{display:grid; gap:22px; margin-top:26px}
+  @media(min-width:900px){ .layout{grid-template-columns:1.25fr 1fr; gap:34px; align-items:start} }
+
+  /* Mode switch */
+  .seg{display:grid; grid-template-columns:1fr 1fr; background:var(--mist); border-radius:14px; padding:4px; max-width:360px}
+  .seg button{
+    border:0; background:transparent; font:600 .95rem var(--body); color:var(--ink-2);
+    padding:11px 14px; border-radius:10px; cursor:pointer; display:flex; gap:8px; align-items:center; justify-content:center; min-height:44px;
+  }
+  .seg button[aria-selected="true"]{background:var(--surface); color:var(--teal-d); box-shadow:0 1px 3px rgba(18,38,43,.2)}
+
+  /* Viewfinder stage */
+  .stage{
+    position:relative; margin-top:14px; aspect-ratio:4/3; background:var(--ink);
+    border-radius:24px; overflow:hidden; display:grid; place-items:center; isolation:isolate;
+  }
+  .stage.dragover{outline:3px dashed #5FE0D0; outline-offset:-12px}
+  .stage img,.stage video{position:absolute; inset:0; width:100%; height:100%; object-fit:cover}
+  .stage video.mirror{transform:scaleX(-1)}
+  .corner{position:absolute; width:34px; height:34px; border:3px solid rgba(255,255,255,.92); z-index:3; pointer-events:none}
+  .tl{top:16px; left:16px; border-right:0; border-bottom:0; border-top-left-radius:10px}
+  .tr{top:16px; right:16px; border-left:0; border-bottom:0; border-top-right-radius:10px}
+  .bl{bottom:16px; left:16px; border-right:0; border-top:0; border-bottom-left-radius:10px}
+  .br{bottom:16px; right:16px; border-left:0; border-top:0; border-bottom-right-radius:10px}
+  .guide{position:absolute; inset:16% 24%; border:2px dashed rgba(255,255,255,.55); border-radius:50%; z-index:2; pointer-events:none}
+  .empty{position:relative; z-index:2; text-align:center; color:#D7E5E2; padding:24px; display:grid; gap:8px; justify-items:center; max-width:34ch}
+  .empty svg{opacity:.9}
+  .empty strong{font:700 1.15rem var(--head); color:#fff}
+  .empty span{font-size:.92rem; opacity:.85}
+  .stage.clickable{cursor:pointer}
+
+  .scan{position:absolute; left:0; right:0; top:-90px; height:90px; z-index:4; display:none;
+        background:linear-gradient(to bottom,transparent,rgba(95,224,208,.45)); border-bottom:2px solid #A5FFF1}
+  .stage.scanning .scan{display:block; animation:sweep 1.7s ease-in-out infinite}
+  .stage.scanning img{filter:brightness(.78)}
+  @keyframes sweep{from{top:-90px} to{top:100%}}
+  @media(prefers-reduced-motion:reduce){
+    .stage.scanning .scan{animation:none; top:0; height:100%; opacity:.3}
+  }
+
+  /* Controls */
+  .controls{display:flex; flex-wrap:wrap; gap:10px; margin-top:14px}
+  .btn{
+    appearance:none; border:0; border-radius:14px; padding:13px 20px; min-height:50px;
+    font:600 1rem var(--body); cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:8px;
+    transition:background .15s, transform .1s;
+  }
+  .btn.primary{background:var(--teal); color:#fff; flex:1 1 180px}
+  .btn.primary:hover:not(:disabled){background:var(--teal-d)}
+  .btn.ghost{background:transparent; color:var(--teal-d); border:1.5px solid var(--line)}
+  .btn.ghost:hover{background:var(--mist)}
+  .btn:disabled{opacity:.45; cursor:not-allowed}
+  .btn:active:not(:disabled){transform:scale(.98)}
+
+  .consent{display:flex; gap:10px; align-items:flex-start; margin-top:14px; font-size:.93rem; color:var(--ink-2); cursor:pointer}
+  .consent input{width:21px; height:21px; margin-top:1px; accent-color:var(--teal); flex:none}
+
+  /* Side panel */
+  .side{background:var(--surface); border:1px solid var(--line); border-radius:20px; padding:22px; min-height:250px}
+  .side h2{font-family:var(--head); font-size:1.3rem; line-height:1.2}
+  .muted{color:var(--ink-2)}
+  .state{display:none}
+  .side[data-state="idle"] .s-idle,
+  .side[data-state="loading"] .s-loading,
+  .side[data-state="result"] .s-result,
+  .side[data-state="error"] .s-error{display:block}
+  .side[data-state="result"][data-tone="cancer"]{border-left:6px solid var(--rose)}
+  .side[data-state="result"][data-tone="non"]{border-left:6px solid var(--sage)}
+  .side[data-state="error"]{border-left:6px solid var(--amber)}
+
+  .tips{list-style:none; padding:0; margin-top:14px; display:grid; gap:12px}
+  .tips li{display:flex; gap:12px; color:var(--ink-2)}
+  .tips li::before{content:""; flex:none; width:8px; height:8px; margin-top:9px; border-radius:50%; background:var(--teal)}
+
+  .spin{width:34px; height:34px; border:4px solid var(--mist); border-top-color:var(--teal); border-radius:50%; animation:spin 1s linear infinite; margin-bottom:14px}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  @media(prefers-reduced-motion:reduce){ .spin{animation-duration:2.5s} }
+
+  .verdict{font-family:var(--head); font-weight:700; font-size:clamp(2.1rem,6vw,2.7rem); line-height:1.05; letter-spacing:-.02em}
+  [data-tone="cancer"] .verdict{color:var(--rose)}
+  [data-tone="non"] .verdict{color:var(--sage)}
+  .confrow{display:flex; align-items:baseline; gap:8px; margin-top:12px; color:var(--ink-2)}
+  .confnum{font:700 1.8rem var(--head); color:var(--ink)}
+  .split{display:flex; height:14px; border-radius:99px; overflow:hidden; background:var(--mist); margin-top:14px}
+  .split span{display:block; height:100%; width:0; transition:width .9s cubic-bezier(.2,.7,.2,1)}
+  #barC{background:var(--rose)} #barN{background:var(--sage)}
+  .legend{display:flex; justify-content:space-between; gap:10px; font-size:.9rem; color:var(--ink-2); margin-top:8px}
+  .legend i{display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:6px}
+  .advice{margin-top:16px; padding-top:16px; border-top:1px solid var(--line)}
+  .notice{margin-top:12px; background:var(--amber-bg); color:var(--amber); padding:11px 13px; border-radius:12px; font-size:.92rem}
+  .side .btn{margin-top:18px; width:100%}
+
+  .foot{margin-top:28px; font-size:.84rem; color:var(--ink-2); max-width:70ch}
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header class="top">
+    <div class="brand">
+      <svg width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+        <path d="M3 9V5a2 2 0 0 1 2-2h4M19 3h4a2 2 0 0 1 2 2v4M25 19v4a2 2 0 0 1-2 2h-4M9 25H5a2 2 0 0 1-2-2v-4" stroke="#0F5C63" stroke-width="2.4" stroke-linecap="round"/>
+        <circle cx="14" cy="14" r="4" fill="#B83255"/>
+      </svg>
+      OralScan
+    </div>
+    <span class="proto">Research prototype</span>
+  </header>
+
+  <h1>Check an oral photo</h1>
+  <p class="lead">Upload a photo or use your camera. The model replies with Cancer or Non-Cancer and how confident it is.</p>
+
+  <main class="layout">
+    <!-- Left: capture -->
+    <section aria-label="Photo input">
+      <div class="seg" role="tablist" aria-label="Photo source">
+        <button role="tab" id="tabUpload" aria-selected="true" data-mode="upload">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
+          Upload
+        </button>
+        <button role="tab" id="tabCamera" aria-selected="false" data-mode="camera">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.5"/></svg>
+          Camera
+        </button>
+      </div>
+
+      <div class="stage clickable" id="stage">
+        <video id="vid" autoplay playsinline muted hidden></video>
+        <img id="img" alt="Selected oral photo" hidden>
+        <div class="guide" id="guide" hidden></div>
+        <div class="empty" id="empty">
+          <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="M21 16l-5-5-8 8"/></svg>
+          <strong id="emptyTitle">Drop a photo here</strong>
+          <span id="emptySub">or tap Choose photo. JPG or PNG, up to 10 MB.</span>
+        </div>
+        <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
+        <div class="scan" aria-hidden="true"></div>
+      </div>
+
+      <label class="consent" id="consentBox" hidden>
+        <input type="checkbox" id="consent">
+        <span>I have the person's consent to analyze this photo.</span>
+      </label>
+
+      <div class="controls">
+        <button class="btn primary" id="btnMain" type="button">Choose photo</button>
+        <button class="btn ghost" id="btnAlt" type="button" hidden>Choose another</button>
+        <button class="btn ghost" id="btnFlip" type="button" hidden>Flip camera</button>
+      </div>
+      <input type="file" id="file" accept="image/jpeg,image/png" hidden>
+    </section>
+
+    <!-- Right: guidance / result -->
+    <aside class="side" id="side" data-state="idle" aria-live="polite">
+      <div class="state s-idle">
+        <h2>For a clear result</h2>
+        <ul class="tips">
+          <li>Use bright, even light. Avoid flash glare.</li>
+          <li>Open wide and keep the area in focus.</li>
+          <li>Hold the phone steady, about 10 to 15 cm away.</li>
+          <li>Do not use filters or editing apps.</li>
+        </ul>
+      </div>
+
+      <div class="state s-loading">
+        <div class="spin" aria-hidden="true"></div>
+        <h2>Analyzing your photo</h2>
+        <p class="muted" id="loadMsg">Preparing the photo…</p>
+      </div>
+
+      <div class="state s-result">
+        <h2 class="verdict" id="verdict"></h2>
+        <div class="confrow"><span class="confnum" id="confNum"></span><span>confidence</span></div>
+        <div class="split" role="img" aria-label="Probability split between Cancer and Non-Cancer">
+          <span id="barC"></span><span id="barN"></span>
+        </div>
+        <div class="legend">
+          <span><i style="background:var(--rose)"></i><span id="legC"></span></span>
+          <span><i style="background:var(--sage)"></i><span id="legN"></span></span>
+        </div>
+        <p class="advice" id="advice"></p>
+        <p class="notice" id="lowConf" hidden>Low confidence. Retake the photo in brighter light with the area in focus.</p>
+        <button class="btn ghost" id="btnAgain" type="button">Check another photo</button>
+      </div>
+
+      <div class="state s-error">
+        <h2>Could not analyze the photo</h2>
+        <p class="muted" id="errMsg" style="margin-top:8px"></p>
+        <button class="btn ghost" id="btnRetry" type="button">Try again</button>
+      </div>
+    </aside>
+  </main>
+
+  <p class="foot">
+    This is a research prototype for learning and screening support. It is not a medical diagnosis.
+    See a dentist or doctor about any sore, patch or lump that lasts more than two weeks.
+  </p>
+</div>
+
+<script>
+const $ = s => document.querySelector(s);
+const stage = $("#stage"), side = $("#side"), imgEl = $("#img"), vid = $("#vid");
+const fileInput = $("#file"), consent = $("#consent");
+const btnMain = $("#btnMain"), btnAlt = $("#btnAlt"), btnFlip = $("#btnFlip");
+
+let mode = "upload", blob = null, stream = null, facing = "environment", previewURL = null, busy = false;
+
+/* ---------- UI state ---------- */
+function setState(s){ side.dataset.state = s; }
+
+function updateUI(){
+  const hasImg = !!blob, live = !!stream;
+  imgEl.hidden = !hasImg;
+  vid.hidden = !live || hasImg;
+  $("#guide").hidden = !(live && !hasImg);
+  $("#empty").hidden = hasImg || live;
+  $("#consentBox").hidden = !hasImg;
+  stage.classList.toggle("clickable", mode === "upload" && !hasImg && !busy);
+
+  if (!hasImg && !live){
+    if (mode === "upload"){
+      $("#emptyTitle").textContent = "Drop a photo here";
+      $("#emptySub").textContent = "or tap Choose photo. JPG or PNG, up to 10 MB.";
+    } else {
+      $("#emptyTitle").textContent = "Camera is off";
+      $("#emptySub").textContent = "Tap Start camera and allow access when asked.";
+    }
+  }
+
+  btnFlip.hidden = !(live && !hasImg);
+  btnAlt.hidden = !hasImg;
+  btnAlt.disabled = busy;
+
+  if (hasImg){
+    btnMain.textContent = "Analyze photo";
+    btnMain.disabled = !consent.checked || busy;
+    btnAlt.textContent = mode === "camera" ? "Retake" : "Choose another";
+  } else if (live){
+    btnMain.textContent = "Take photo"; btnMain.disabled = false;
+  } else {
+    btnMain.textContent = mode === "camera" ? "Start camera" : "Choose photo";
+    btnMain.disabled = false;
+  }
+}
+
+function showError(msg){
+  $("#errMsg").textContent = msg;
+  setState("error");
+  if (innerWidth < 900) side.scrollIntoView({behavior:"smooth", block:"nearest"});
+}
+
+/* ---------- Mode tabs ---------- */
+document.querySelectorAll(".seg button").forEach(b => b.addEventListener("click", () => {
+  if (busy) return;
+  mode = b.dataset.mode;
+  document.querySelectorAll(".seg button").forEach(x => x.setAttribute("aria-selected", x === b));
+  stopCamera(); clearImage();
+}));
+
+/* ---------- Image handling ---------- */
+function clearImage(){
+  blob = null;
+  if (previewURL){ URL.revokeObjectURL(previewURL); previewURL = null; }
+  imgEl.removeAttribute("src");
+  consent.checked = false;
+  fileInput.value = "";
+  setState("idle");
+  updateUI();
+}
+
+async function shrink(file, max = 1280){
+  try{
+    const bmp = await createImageBitmap(file);
+    const s = Math.min(1, max / Math.max(bmp.width, bmp.height));
+    if (s === 1 && file.type === "image/jpeg") return file;
+    const c = document.createElement("canvas");
+    c.width = Math.round(bmp.width * s); c.height = Math.round(bmp.height * s);
+    c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+    return await new Promise(r => c.toBlob(b => r(b || file), "image/jpeg", 0.92));
+  }catch{ return file; }
+}
+
+async function setImage(file){
+  if (!["image/jpeg","image/png"].includes(file.type) || file.size > 10 * 1024 * 1024){
+    return showError("Choose a JPG or PNG photo under 10 MB.");
+  }
+  stopCamera();
+  blob = await shrink(file);
+  if (previewURL) URL.revokeObjectURL(previewURL);
+  previewURL = URL.createObjectURL(blob);
+  imgEl.src = previewURL;
+  consent.checked = false;
+  setState("idle");
+  updateUI();
+}
+
+fileInput.addEventListener("change", e => e.target.files[0] && setImage(e.target.files[0]));
+
+stage.addEventListener("click", () => { if (mode === "upload" && !blob && !busy) fileInput.click(); });
+["dragenter","dragover"].forEach(ev => stage.addEventListener(ev, e => {
+  if (mode !== "upload" || busy) return; e.preventDefault(); stage.classList.add("dragover");
+}));
+["dragleave","drop"].forEach(ev => stage.addEventListener(ev, e => { e.preventDefault(); stage.classList.remove("dragover"); }));
+stage.addEventListener("drop", e => {
+  if (mode === "upload" && !busy && e.dataTransfer.files[0]) setImage(e.dataTransfer.files[0]);
+});
+
+/* ---------- Camera ---------- */
+async function startCamera(){
+  stopCamera();
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+    showError("Camera is not available here. Open this page on localhost or an https link, or use Upload.");
+    return updateUI();
+  }
+  try{
+    stream = await navigator.mediaDevices.getUserMedia({
+      video:{ facingMode:{ ideal:facing }, width:{ ideal:1280 }, height:{ ideal:960 } }, audio:false
+    });
+    vid.srcObject = stream;
+    vid.classList.toggle("mirror", facing === "user");
+    await vid.play().catch(() => {});
+    setState("idle");
+  }catch(e){
+    stream = null;
+    showError(e.name === "NotAllowedError"
+      ? "Camera permission is blocked. Allow camera access in your browser settings, then try again."
+      : "No usable camera found. Use Upload instead.");
+  }
+  updateUI();
+}
+
+function stopCamera(){
+  if (stream){ stream.getTracks().forEach(t => t.stop()); stream = null; }
+  vid.srcObject = null;
+}
+
+async function capture(){
+  const c = document.createElement("canvas");
+  c.width = vid.videoWidth; c.height = vid.videoHeight;
+  c.getContext("2d").drawImage(vid, 0, 0);
+  const b = await new Promise(r => c.toBlob(r, "image/jpeg", 0.92));
+  if (b) await setImage(new File([b], "capture.jpg", { type:"image/jpeg" }));
+}
+
+btnFlip.addEventListener("click", () => { facing = facing === "environment" ? "user" : "environment"; startCamera(); });
+
+/* ---------- Buttons ---------- */
+btnMain.addEventListener("click", () => {
+  if (blob) return analyze();
+  if (mode === "upload") return fileInput.click();
+  if (stream) return capture();
+  return startCamera();
+});
+btnAlt.addEventListener("click", () => { clearImage(); mode === "camera" ? startCamera() : fileInput.click(); });
+consent.addEventListener("change", updateUI);
+$("#btnAgain").addEventListener("click", () => { clearImage(); if (mode === "camera") startCamera(); });
+$("#btnRetry").addEventListener("click", () => setState("idle"));
+
+/* ---------- Predict ---------- */
+async function analyze(){
+  if (!blob || busy) return;
+  busy = true; setState("loading"); stage.classList.add("scanning"); updateUI();
+  $("#loadMsg").textContent = "Preparing the photo…";
+  const t1 = setTimeout(() => $("#loadMsg").textContent = "Running the Swin Transformer…", 1200);
+  const t2 = setTimeout(() => $("#loadMsg").textContent = "Calculating confidence…", 3200);
+  if (innerWidth < 900) side.scrollIntoView({behavior:"smooth", block:"nearest"});
+
+  const fd = new FormData();
+  fd.append("file", blob, "photo.jpg");
+  try{
+    const r = await fetch("/predict", { method:"POST", body:fd });
+    let d = {}; try{ d = await r.json(); }catch{}
+    if (!r.ok || d.error) throw new Error(d.error || "The server could not process this photo.");
+    renderResult(d);
+  }catch(e){
+    showError(e.message === "Failed to fetch" ? "Could not reach the server. Check that the Flask app is running." : e.message);
+  }finally{
+    clearTimeout(t1); clearTimeout(t2);
+    busy = false; stage.classList.remove("scanning"); updateUI();
+  }
+}
+
+function renderResult(d){
+  const cancer = String(d.prediction).toUpperCase().startsWith("CANCER");
+  let conf = Number(d.confidence); if (conf <= 1) conf *= 100;
+  let pc, pn;
+  if (d.probabilities){
+    pc = Number(d.probabilities.CANCER); pn = Number(d.probabilities.NON_CANCER);
+    if (pc <= 1 && pn <= 1){ pc *= 100; pn *= 100; }
+  } else { pc = cancer ? conf : 100 - conf; pn = 100 - pc; }
+
+  side.dataset.tone = cancer ? "cancer" : "non";
+  $("#verdict").textContent = cancer ? "Cancer" : "Non-Cancer";
+  $("#confNum").textContent = conf.toFixed(1) + "%";
+  $("#legC").textContent = "Cancer " + pc.toFixed(1) + "%";
+  $("#legN").textContent = "Non-Cancer " + pn.toFixed(1) + "%";
+  $("#advice").textContent = cancer
+    ? "The model found patterns it associates with oral cancer in this photo. This is not a diagnosis. Please book a visit with a dentist or oral specialist soon."
+    : "The model did not find patterns it associates with oral cancer in this photo. This does not rule out disease. If a sore, patch or lump lasts more than two weeks, see a dentist or doctor.";
+  $("#lowConf").hidden = conf >= 70;
+
+  $("#barC").style.width = "0"; $("#barN").style.width = "0";
+  setState("result");
+  setTimeout(() => { $("#barC").style.width = pc + "%"; $("#barN").style.width = pn + "%"; }, 60);
+  if (innerWidth < 900) side.scrollIntoView({behavior:"smooth", block:"start"});
+}
+
+updateUI();
+</script>
+</body>
+</html>
